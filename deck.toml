@@ -1,0 +1,21 @@
+[package]
+name = "@deckyard/onedrive"
+version = "0.1.0"
+description = "OneDrive and SharePoint document libraries through Microsoft Graph: files, uploads, delta, sharing, versions"
+license = "LGPL-3.0-only"
+authors = ["mplx <mplx@jennifer-lang.dev>"]
+# The deck talks to Microsoft Graph and the Microsoft identity platform over
+# HTTPS, so it opens sockets. No `exec`, no `sql`.
+capabilities = ["net"]
+keywords = ["onedrive", "sharepoint", "microsoft-graph", "cloud-storage", "files", "upload", "download", "oauth2"]
+
+[package.urls]
+deck = "https://raw.githubusercontent.com/deckyard/deck-onedrive/main/deck.toml"
+homepage = "https://github.com/deckyard/deck-onedrive"
+manual = "https://deckyard.github.io/deck-onedrive/"
+
+# 0.29.0: `http.openStream` / `readStream` for streamed downloads, `http.sendFile`
+# for uploads from disk, `oauth` with `net.TLSOptions`, declared return types.
+# Only the default binary: `jennifer-tiny` has no `net` capability.
+[engines]
+jennifer = ">=0.29.0"

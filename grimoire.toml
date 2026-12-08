@@ -1,0 +1,33 @@
+# Grimoire book configuration for the @deckyard/onedrive documentation.
+
+[book]
+title = "@deckyard/onedrive"
+description = "OneDrive and SharePoint document libraries through Microsoft Graph: files, uploads, delta, sharing, versions"
+language = "en"
+src = "docs"
+
+[build]
+out = "site"
+clean = true
+jobs = 0
+
+[html]
+theme = "nordic"
+mode = "auto"
+navPosition = "left"
+tocPosition = "right"
+tocDepth = 3
+sectionNumbers = true
+titleUrl = "https://deckyard.github.io/deck-onedrive/"
+repoUrl = "https://github.com/deckyard/deck-onedrive"
+repoLabel = "Source"
+editUrl = "https://github.com/deckyard/deck-onedrive/edit/main/docs/{path}"
+
+[highlight]
+enabled = true
+
+[search]
+enabled = true
+
+[pdf]
+enabled = false
