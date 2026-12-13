@@ -23,6 +23,19 @@ capped at `maxBytes` (0 for `DOWNLOAD_LIMIT`, 1 GiB; `math.MAX_INT` for no
 cap): past it the download throws kind `"limit"`. The destination's folder
 must exist.
 
+### Into memory
+
+```jennifer
+def b as bytes init onedrive.downloadBytes($c, "/Notes/hello.txt");
+def o as onedrive.DownloadOptions;
+$o.maxBytes = 1048576;
+def small as bytes init onedrive.downloadBytesWith($c, $id, $o);
+```
+
+`downloadBytes` follows the same redirect without the token and returns the
+body instead of writing a file. Its default cap is `BYTES_LIMIT` (64 MiB);
+`maxBytes` sets another, and past it the call throws kind `"limit"`.
+
 ## Small uploads
 
 ```jennifer

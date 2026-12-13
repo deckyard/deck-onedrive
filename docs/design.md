@@ -52,7 +52,10 @@ requests. `call` reaches the rest of Graph with the client's token.
   messages.
 - **Streamed downloads, atomic files.** A download is streamed into an
   owner-only temporary file beside the destination, synced, then renamed
-  over it; any failure removes the temporary file.
+  over it; any failure removes the temporary file. `downloadBytes` reads
+  the same stream into memory instead, under a smaller default cap
+  (`BYTES_LIMIT`, 64 MiB, as other storage decks' in-memory reads), since
+  the whole body is held at once. Large uploads have no in-memory form.
 - **Retries.** 429 and 503 are retried for every request: they mean the
   request was not processed. The wait is the service's `Retry-After`
   (seconds; an HTTP date is ignored), else an exponential backoff from 1 s,
@@ -89,7 +92,7 @@ named in front, `net.NetError` and `"cancelled"` unchanged, `oauth`'s and
   loopback, checked at every request (the field is exported); next and
   delta links must start with that base URL.
 - JSON replies are capped at 4 MiB, listings at 1000 pages, downloads at
-  1 GiB by default; each cap is an option.
+  1 GiB by default (64 MiB into memory); each cap is an option.
 - Replies are parsed strictly: a missing `id`, a field of the wrong type, a
   page without a `value` list, a delta page with neither link, an upload
   range outside the file are errors, not guesses.
@@ -104,7 +107,7 @@ and monitor hosts that answer 401 to any request carrying a token. It
 covers the device code flow and refresh against the fake token endpoint,
 renewal after a 401, the client credentials grant, paging and the page cap,
 path encoding, the download redirect without the token, the download cap
-and cleanup, simple uploads, upload sessions (fragment sizes and ranges,
+and cleanup, the in-memory download (redirect, pieces, cap), simple uploads, upload sessions (fragment sizes and ranges,
 resume after a failed fragment, cancel), the copy monitor, delta with 410
 resets, sharing, versions, throttling (retry and both ways of giving up),
 the fields of every refusal, the reply cap, and input checks. The deck has

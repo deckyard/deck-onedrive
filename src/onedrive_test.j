@@ -1063,6 +1063,75 @@ func testDownloadRefusals() {
     }
 }
 
+func testDownloadBytesFollowsTheRedirectWithoutTheToken() {
+    def dl as Fake init host([Canned{status: 200, headers: {}, body: "hello bytes"}]);
+    def f as Fake init fake([bare(302, {"Location": $dl.url + "/dl/a?tempauth=x"})]);
+    def b as bytes init downloadBytes(authed($f), "/docs/a b.txt");
+    def seen as list of Seen init finish($f);
+    def got as list of Seen init finish($dl);
+    testing.assertEqual(encoding.decode("utf-8", $b), "hello bytes");
+    testing.assertEqual($seen[0].path, "/v1.0/me/drive/root:/docs/a b.txt:/content");
+    testing.assertEqual($seen[0].auth, "Bearer at-1");
+    testing.assertEqual($got[0].auth, "");
+    testing.assertEqual($got[0].query, "tempauth=x");
+}
+
+func testDownloadBytesWithoutARedirectAndEmpty() {
+    def f as Fake init fake([
+        Canned{status: 200, headers: {}, body: strings.replicate("ab", 70000)},
+        Canned{status: 200, headers: {}, body: ""}
+    ]);
+    def c as Client init authed($f);
+    # longer than one 64 KiB stream piece
+    testing.assertEqual(len(downloadBytes($c, "A1")), 140000);
+    testing.assertEqual(len(downloadBytes($c, "A2")), 0);
+    def seen as list of Seen init finish($f);
+    testing.assertEqual($seen[1].path, "/v1.0/me/drive/items/A2/content");
+}
+
+func testDownloadBytesCap() {
+    def dl as Fake init host([Canned{status: 200, headers: {}, body: strings.replicate("x", 100)}]);
+    def f as Fake init fake([bare(302, {"Location": $dl.url + "/dl"})]);
+    def o as DownloadOptions;
+    $o.maxBytes = 10;
+    try {
+        downloadBytesWith(authed($f), "A1", $o);
+        missed();
+    } catch (e) {
+        testing.assertContains(kindOf($e, "limit"), "onedrive: GET download URL");
+    }
+    finish($f);
+    finish($dl);
+    $o.maxBytes = -1;
+    try {
+        downloadBytesWith(authed($f), "A1", $o);
+        missed();
+    } catch (e) {
+        testing.assertContains(odOf($e).message, "DownloadOptions.maxBytes");
+    }
+    testing.assertEqual(BYTES_LIMIT, 67108864);
+}
+
+func testDownloadBytesRefusals() {
+    def nf as Canned init refusal(404, "itemNotFound");
+    def f as Fake init fake([$nf, bare(302, {"Location": "http://example.com/dl"})]);
+    def c as Client init authed($f);
+    try {
+        downloadBytes($c, "A1");
+        missed();
+    } catch (e) {
+        testing.assertEqual(odOf($e).status, 404);
+        testing.assertEqual($e.code, "itemNotFound");
+    }
+    try {
+        downloadBytes($c, "A1");
+        missed();
+    } catch (e) {
+        testing.assertContains(odOf($e).message, "not https");
+    }
+    finish($f);
+}
+
 # --- uploads -----------------------------------------------------------------------------
 
 func testSimpleUploads() {

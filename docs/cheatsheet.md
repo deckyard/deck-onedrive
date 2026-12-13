@@ -34,6 +34,7 @@ item id otherwise.
 | `DEFAULT_FRAGMENT` | `10485760` | the fragment size for 0 (10 MiB) |
 | `REPLY_LIMIT` | `4194304` | the largest JSON reply for 0 (4 MiB) |
 | `DOWNLOAD_LIMIT` | `1073741824` | the largest download for 0 (1 GiB) |
+| `BYTES_LIMIT` | `67108864` | the largest in-memory download for 0 (64 MiB) |
 | `MAX_PAGES` | `1000` | pages of one listing for 0 |
 | `MAX_ATTEMPTS` | `4` | attempts of a throttled request for 0 |
 | `RETRY_DEADLINE_MS` | `120000` | how long retries of one request may take for 0 |
@@ -172,7 +173,7 @@ Build a `Client` with `client`, `fromTokenFile` or `appClient` and the
 
 | Field | Meaning |
 |---|---|
-| `maxBytes as int` | the largest body; 0 for `DOWNLOAD_LIMIT`, `math.MAX_INT` for none |
+| `maxBytes as int` | the largest body; 0 for `DOWNLOAD_LIMIT` (`BYTES_LIMIT` in memory), `math.MAX_INT` for none |
 
 ### `UploadOptions`
 
@@ -252,6 +253,8 @@ Build a `Client` with `client`, `fromTokenFile` or `appClient` and the
 |---|---|---|
 | `onedrive.download(c, ref, dest)` | `int` | stream a file to `dest`; bytes written |
 | `onedrive.downloadWith(c, ref, dest, options)` | `int` | `download` with a size cap |
+| `onedrive.downloadBytes(c, ref)` | `bytes` | a file's content in memory |
+| `onedrive.downloadBytesWith(c, ref, options)` | `bytes` | `downloadBytes` with a size cap |
 | `onedrive.putBytes(c, data, dest)` | `Item` | upload bytes in one PUT, at most `SIMPLE_UPLOAD_LIMIT` |
 | `onedrive.putBytesWith(c, data, dest, options)` | `Item` | `putBytes` with a conflict behaviour |
 | `onedrive.upload(c, src, dest)` | `Item` | upload a file: one PUT, or a session above 4 MiB |

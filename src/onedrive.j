@@ -92,6 +92,9 @@ export def const REPLY_LIMIT as int init 4194304;
 /** The largest download when `DownloadOptions.maxBytes` is 0: 1 GiB. */
 export def const DOWNLOAD_LIMIT as int init 1073741824;
 
+/** The largest in-memory download when `DownloadOptions.maxBytes` is 0: 64 MiB. */
+export def const BYTES_LIMIT as int init 67108864;
+
 /** The most pages one listing follows when `Options.maxPages` is 0. */
 export def const MAX_PAGES as int init 1000;
 
@@ -308,7 +311,7 @@ export def struct Version {
 /**
  * Settings of a download.
  *
- * @field maxBytes {int} the largest body; 0 for `DOWNLOAD_LIMIT`, `math.MAX_INT` for none
+ * @field maxBytes {int} the largest body; 0 for `DOWNLOAD_LIMIT` (`BYTES_LIMIT` in memory), `math.MAX_INT` for none
  */
 export def struct DownloadOptions {
     maxBytes as int
@@ -2127,18 +2130,15 @@ func saveStream(stream as http.Stream, dest as string, what as string) {
     return $written;
 }
 
-# fetchTo downloads the content at a route to a file: the authenticated
-# request answers 302 to a pre-authenticated URL, fetched without the token.
-func fetchTo(c as Client, route as string, dest as string, options as DownloadOptions) {
-    if ($options.maxBytes < 0) {
-        fail("DownloadOptions.maxBytes is 0 (the default) or more, got " +
-            convert.toString($options.maxBytes));
-    }
-    if ($dest == "" or strings.endsWith($dest, "/") or fs.isDir($dest) or
-        not fs.isDir(paths.dir($dest))) {
-        fail("the destination is a file in an existing folder: " + shown($dest));
-    }
-    def cap as int init setting($options.maxBytes, DOWNLOAD_LIMIT);
+# Fetched is an open content stream and the request its errors name.
+def struct Fetched {
+    stream as http.Stream,
+    what as string
+};
+
+# fetched opens the content at a route: the authenticated request answers 302
+# to a pre-authenticated URL, opened without the token. A refusal throws.
+func fetched(c as Client, route as string, cap as int) {
     def what as string init said("GET", $route);
     def s as http.Stream init opened($c, apiUrl($c, $route), true, $cap, $what);
     if (lists.contains([301, 302, 303, 307, 308], $s.status)) {
@@ -2157,7 +2157,52 @@ func fetchTo(c as Client, route as string, dest as string, options as DownloadOp
     if ($s.status != 200) {
         refusedStream($what, $s);
     }
-    return saveStream($s, $dest, $what);
+    return Fetched{stream: $s, what: $what};
+}
+
+# checkedCap refuses a negative DownloadOptions.maxBytes and resolves 0.
+func checkedCap(options as DownloadOptions, fallback as int) {
+    if ($options.maxBytes < 0) {
+        fail("DownloadOptions.maxBytes is 0 (the default) or more, got " +
+            convert.toString($options.maxBytes));
+    }
+    return setting($options.maxBytes, $fallback);
+}
+
+# fetchTo downloads the content at a route to a file.
+func fetchTo(c as Client, route as string, dest as string, options as DownloadOptions) {
+    def cap as int init checkedCap($options, DOWNLOAD_LIMIT);
+    if ($dest == "" or strings.endsWith($dest, "/") or fs.isDir($dest) or
+        not fs.isDir(paths.dir($dest))) {
+        fail("the destination is a file in an existing folder: " + shown($dest));
+    }
+    def f as Fetched init fetched($c, $route, $cap);
+    return saveStream($f.stream, $dest, $f.what);
+}
+
+# fetchBytes reads the content at a route into memory.
+func fetchBytes(c as Client, route as string, options as DownloadOptions) {
+    def cap as int init checkedCap($options, BYTES_LIMIT);
+    def f as Fetched init fetched($c, $route, $cap);
+    def s as http.Stream init $f.stream;
+    def parts as list of bytes init [];
+    try {
+        while (true) {
+            def r as http.StreamRead init http.readStream($s);
+            $s = $r.stream;
+            if ($r.done) {
+                break;
+            }
+            $parts[] = $r.data;
+        }
+    } catch (e) {
+        http.closeStream($s);
+        if ($e.kind == "net") {
+            throw $e;
+        }
+        transport($f.what, $e);
+    }
+    return binary.join($parts);
 }
 
 /**
@@ -2194,6 +2239,35 @@ export func downloadWith(
     dest as string,
     options as DownloadOptions) as int {
     return fetchTo($c, itemRoute($c, $ref, "/content"), $dest, $options);
+}
+
+/**
+ * Download a file into memory, at most `BYTES_LIMIT` bytes. As `download`,
+ * the token is never sent to the download host.
+ *
+ * @param c {Client} the client
+ * @param ref {string} the file: a path or an item id
+ * @return {bytes} the file's content
+ * @throws {Error} kind "limit" for a file over the cap
+ * @throws {OneDriveError} kind "onedrive" for a bad reference or a refused request
+ */
+export func downloadBytes(c as Client, ref as string) as bytes {
+    def o as DownloadOptions;
+    return downloadBytesWith($c, $ref, $o);
+}
+
+/**
+ * `downloadBytes` with its own size cap; `maxBytes` 0 is `BYTES_LIMIT`.
+ *
+ * @param c {Client} the client
+ * @param ref {string} the file: a path or an item id
+ * @param options {DownloadOptions} the cap
+ * @return {bytes} the file's content
+ * @throws {Error} kind "limit" for a file over the cap
+ * @throws {OneDriveError} kind "onedrive" for a bad reference or option, or a refused request
+ */
+export func downloadBytesWith(c as Client, ref as string, options as DownloadOptions) as bytes {
+    return fetchBytes($c, itemRoute($c, $ref, "/content"), $options);
 }
 
 # --- uploads ---------------------------------------------------------------------------

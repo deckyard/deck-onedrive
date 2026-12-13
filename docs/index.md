@@ -6,7 +6,7 @@
 OneDrive™ and SharePoint™ document libraries through the drive API of
 Microsoft Graph™ v1.0 (`https://graph.microsoft.com/v1.0`). Typed functions
 cover the drive, items by path or id (metadata, children, folders, rename,
-move, copy, delete, search), downloads streamed to a file, uploads (a single
+move, copy, delete, search), downloads streamed to a file or read into memory, uploads (a single
 PUT up to 4 MiB, a resumable upload session above), delta sync, sharing
 links, permissions and invitations, and file versions. `call` reaches any
 other Graph endpoint with the client's token.
