@@ -1,6 +1,6 @@
 [package]
 name = "@deckyard/onedrive"
-version = "0.1.0"
+version = "0.2.0"
 description = "OneDrive and SharePoint document libraries through Microsoft Graph: files, uploads, delta, sharing, versions"
 license = "LGPL-3.0-only"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
