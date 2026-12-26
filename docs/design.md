@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -43,7 +40,9 @@ requests. `call` reaches the rest of Graph with the client's token.
   expects, so a lost reply or a fragment the service already has costs one
   resend, never corruption. A failed fragment (429, 5xx, 416, a transport
   error) is followed by a status request and resent, within the attempt
-  budget; `uploadWith` cancels the session when it gives up.
+  budget; a 202 that asks for the same range again counts as a failure, and a
+  `Retry-After` past the retry deadline ends the upload. `uploadWith` cancels
+  the session when it gives up.
 - **Pre-authenticated URLs get no token.** The download URL a `/content`
   request redirects to, an upload session's URL and a copy's monitor URL
   carry their own credential. The deck follows the download redirect itself
@@ -120,6 +119,9 @@ not been run against the live service.
   `Item.path`; the copy monitor's 303 form; the 410 `Location` header on
   delta; whether `createLink` with `password` is accepted on business
   drives.
+- When the reply to the last fragment is lost, the finished session answers
+  the status request with 404 and the upload is reported as failed, although
+  the file is there.
 - Downloads of a range, and uploads from memory above 4 MiB, are not
   offered.
 - A 503 without `Retry-After` from a load balancer is retried like
@@ -128,6 +130,6 @@ not been run against the live service.
 ## Dependencies on the interpreter
 
 Jennifer 0.29.0: `http.openStream` / `readStream` / `closeStream`,
-`http.sendFile`, `net.TLSOptions` in `http.Options` and `oauth.Config`,
+`net.TLSOptions` in `http.Options` and `oauth.Config`,
 `oauth`'s device flow, refresh, `save` / `load`, `kv` stores, declared return
 types. The default binary only (`net`).

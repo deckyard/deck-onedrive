@@ -112,16 +112,39 @@ func host(replies as list of Canned) {
     return startFake($replies, true);
 }
 
+# How long `finish` waits for the fake to be asked for every reply. A client
+# that stops early would otherwise leave the test waiting on a request that
+# never comes.
+def const FAKE_WAIT_MS as int init 10000;
+
 /**
- * Stop a fake server.
+ * Stop a fake server, failing the test when the client has not asked for
+ * every reply within `FAKE_WAIT_MS`.
  *
  * @param f {Fake} the server
  * @return {list of Seen} what it received
  */
 func finish(f as Fake) {
-    def seen as list of Seen init task.wait($f.t);
-    httpd.shutdown($f.srv);
-    return $seen;
+    try {
+        def seen as list of Seen init task.waitTimeout($f.t, FAKE_WAIT_MS);
+        httpd.shutdown($f.srv);
+        return $seen;
+    } catch (e) {
+        if ($e.kind != "timeout") {
+            throw $e;
+        }
+        httpd.shutdown($f.srv);
+        task.cancel($f.t);
+        task.discard($f.t);
+        throw Error{
+            kind: "test",
+            message: "the fake was not asked for every reply within " +
+                convert.toString(FAKE_WAIT_MS) + " ms",
+            file: "",
+            line: 0,
+            col: 0
+        };
+    }
 }
 
 /**
@@ -590,7 +613,8 @@ func testItemParsing() {
 func testDeviceCodeFlow() {
     def f as Fake init fake([
         ok('{"device_code":"dc-1","user_code":"ABCD-EFGH",' +
-            '"verification_uri":"https://microsoft.com/devicelogin","interval":1,"expires_in":900}'),
+            '"verification_uri":"https://microsoft.com/devicelogin","interval":1,' +
+            '"expires_in":900}'),
         reply(400, '{"error":"authorization_pending","error_description":"waiting"}'),
         tokenReply("at-1", "rt-1")
     ]);
@@ -1463,7 +1487,8 @@ func testSharing() {
     testing.assertEqual($seen[0].path, "/v1.0/me/drive/root:/docs/a b.txt:/createLink");
     testing.assertEqual(
         textOf($seen[0]),
-        '{"type":"view","scope":"anonymous","expirationDateTime":"2027-01-31T00:00:00Z","password":"pw"}');
+        '{"type":"view","scope":"anonymous","expirationDateTime":"2027-01-31T00:00:00Z",' +
+            '"password":"pw"}');
     testing.assertEqual($seen[2].method, "DELETE");
     testing.assertEqual($seen[2].path, "/v1.0/me/drive/items/A1/permissions/P-1");
     testing.assertEqual(
@@ -1472,8 +1497,9 @@ func testSharing() {
             '"sendInvitation":true}');
     testing.assertEqual(
         textOf($seen[4]),
-        '{"recipients":[{"email":"bob@example.com"},{"email":"eve@example.com"}],"roles":["read"],' +
-            '"requireSignIn":false,"sendInvitation":true,"message":"have a look"}');
+        '{"recipients":[{"email":"bob@example.com"},{"email":"eve@example.com"}],' +
+            '"roles":["read"],"requireSignIn":false,' +
+            '"sendInvitation":true,"message":"have a look"}');
     testing.assertEqual(textOf($seen[5]), '{"type":"edit"}');
 }
 
@@ -1687,4 +1713,195 @@ func testNetworkFailurePassesThrough() {
     } catch (e) {
         testing.assertEqual($e.kind, "net");
     }
+}
+
+func testUrlErrorsHideThePassword() {
+    def f as Fake init fake([]);
+    def c as Client init authed($f);
+    finish($f);
+    for (def bad in ["https://me:hunter2@graph.example.com", "ftp://me:hun/ter2@x"]) {
+        try {
+            withGraphUrl($c, $bad);
+            missed();
+        } catch (e) {
+            testing.assertFalse(strings.contains(odOf($e).message, "ter2"));
+        }
+        try {
+            configAt($bad, "common", "cid", "", SCOPE_FILES);
+            missed();
+        } catch (e) {
+            testing.assertFalse(strings.contains(odOf($e).message, "ter2"));
+        }
+    }
+    try {
+        copyStatus($c, "http://monitor.example.com/s3cret");
+        missed();
+    } catch (e) {
+        testing.assertEqual(odOf($e).message, "onedrive: the monitor URL is not https");
+    }
+}
+
+func testAnIntegerOutsideInt64IsRefused() {
+    def f as Fake init fake([ok('{"id":"A1","name":"a","size":92233720368547758070}')]);
+    try {
+        item(authed($f), "A1");
+        missed();
+    } catch (e) {
+        testing.assertContains(odOf($e).message, "/size is out of range");
+    }
+    finish($f);
+}
+
+func testPermissionsAndVersionsFollowPages() {
+    def srv as httpd.Server init httpd.listen("127.0.0.1:0");
+    def url as string init "http://" + httpd.address($srv);
+    def more as string init '"@odata.nextLink":"' + $url + '/v1.0/more?$skiptoken=2"';
+    def replies as list of Canned init [
+        ok('{"value":[{"id":"p1"}],' + $more + '}'),
+        ok('{"value":[{"id":"p2"}]}'),
+        ok('{"value":[{"id":"2.0"}],' + $more + '}'),
+        ok('{"value":[{"id":"1.0"}]}'),
+        ok('{"value":[],' + $more + '}'),
+        ok('{"value":[],' + $more + '}')
+    ];
+    def t as task of list of Seen init spawn {
+        return serve($srv, $replies, false);
+    };
+    def f as Fake init Fake{srv: $srv, url: $url, t: $t};
+    def c as Client init authed($f);
+    def ps as list of Permission init permissions($c, "A1");
+    testing.assertEqual(len($ps), 2);
+    testing.assertEqual($ps[1].id, "p2");
+    def vs as list of Version init versions($c, "A1");
+    testing.assertEqual(len($vs), 2);
+    testing.assertEqual($vs[1].id, "1.0");
+    $c.options.maxPages = 2;
+    try {
+        versions($c, "A1");
+        missed();
+    } catch (e) {
+        testing.assertContains(kindOf($e, "limit"), "more than 2 pages");
+    }
+    testing.assertEqual(finish($f)[1].query, "$skiptoken=2");
+}
+
+func testUploadRefusalNotUtf8KeepsTheStatus() {
+    def dir as string init scratch();
+    defer fs.removeAll($dir);
+    def src as string init sample($dir, 10);
+    def srv as httpd.Server init httpd.listen("127.0.0.1:0");
+    def t as task of null init spawn {
+        def req as httpd.Request init httpd.accept($srv);
+        def junk as bytes;
+        for (def b in [255, 254, 60]) {
+            $junk[] = $b;
+        }
+        httpd.respond($req, 507, $junk);
+        return null;
+    };
+    def unused as Fake init fake([]);
+    def c as Client init withGraphUrl(authed($unused), "http://" + httpd.address($srv));
+    finish($unused);
+    try {
+        upload($c, $src, "/a.bin");
+        missed();
+    } catch (e) {
+        testing.assertEqual(odOf($e).status, 507);
+    }
+    task.wait($t);
+    httpd.shutdown($srv);
+}
+
+# A service that takes a fragment but asks for the same range again.
+func testUploadSessionWithoutProgressGivesUp() {
+    def dir as string init scratch();
+    defer fs.removeAll($dir);
+    def src as string init sample($dir, 716800);
+    def stuck as Canned init reply(202, '{"nextExpectedRanges":["0-"]}');
+    # the last reply answers the cancel, or a fifth fragment
+    def up as Fake init host([$stuck, $stuck, $stuck, $stuck, bare(204, {})]);
+    def f as Fake init fake([sessionReply($up)]);
+    try {
+        uploadWith(authed($f), $src, "/docs/big.bin", sessionOptions());
+        missed();
+    } catch (e) {
+        testing.assertContains(odOf($e).message, "keeps asking for the range \"0-\"");
+    }
+    finish($f);
+    testing.assertEqual(finish($up)[4].method, "DELETE");
+}
+
+func testUploadSessionRefusesALongRetryAfter() {
+    def dir as string init scratch();
+    defer fs.removeAll($dir);
+    def src as string init sample($dir, 716800);
+    def up as Fake init host([bare(503, {"Retry-After": "2"}), bare(204, {})]);
+    def f as Fake init fake([sessionReply($up)]);
+    def c as Client init authed($f);
+    $c.options.retryDeadlineMs = 1000;
+    try {
+        uploadWith($c, $src, "/docs/big.bin", sessionOptions());
+        missed();
+    } catch (e) {
+        testing.assertEqual(odOf($e).status, 503);
+        testing.assertEqual($e.retryAfter, 2000);
+    }
+    finish($f);
+    testing.assertEqual(finish($up)[1].method, "DELETE");
+}
+
+func testAFailedTempFileClosesTheStream() {
+    def f as Fake init fake([ok(strings.replicate("b", 8000000))]);
+    def o as http.Options;
+    def s as http.Stream init http.openStream("GET", $f.url + "/x", {}, "", $o);
+    try {
+        saveStream($s, "/no/such/folder/x", "GET x");
+        missed();
+    } catch (e) {
+        testing.assertNotEqual($e.kind, "test");
+    }
+    try {
+        def r as http.StreamRead init http.readStream($s);
+        while (not $r.done) {
+            $r = http.readStream($r.stream);
+        }
+        missed();
+    } catch (e) {
+        testing.assertNotEqual($e.kind, "test");
+    }
+    finish($f);
+}
+
+# The items of many pages cost one copy each, not one per page.
+func testListingManyPagesIsLinear() {
+    def one as string init '{"id":"A","name":"a"}';
+    def rows as list of string init [];
+    for (def i in 0..100) {
+        $rows[] = $one;
+    }
+    def body as string init '{"value":[' + strings.join($rows, ",") + ']';
+    def srv as httpd.Server init httpd.listen("127.0.0.1:0");
+    def url as string init "http://" + httpd.address($srv);
+    def t as task of null init spawn {
+        for (def i in 0..200) {
+            def req as httpd.Request init httpd.accept($srv);
+            def tail as string init '}';
+            if ($i < 199) {
+                $tail = ',"@odata.nextLink":"' + $url + '/v1.0/n"}';
+            }
+            httpd.respond($req, 200, $body + $tail);
+        }
+        return null;
+    };
+    def unused as Fake init fake([]);
+    def c as Client init withGraphUrl(authed($unused), $url + "/v1.0");
+    finish($unused);
+    # in a task, so the budget does not reach the other tests
+    def run as task of int init spawn {
+        task.setAllocBudget(600000000);
+        return len(children($c, "/"));
+    };
+    testing.assertEqual(task.wait($run), 20000);
+    task.wait($t);
+    httpd.shutdown($srv);
 }

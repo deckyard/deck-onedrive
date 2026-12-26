@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Uploads and downloads
 
 ## Downloading
@@ -44,7 +41,7 @@ onedrive.upload($c, "report.pdf", "/Documents/report.pdf");
 ```
 
 Up to `SIMPLE_UPLOAD_LIMIT` (4 MiB) a file goes in one PUT to
-`.../root:/<path>:/content`; `upload` streams it from disk (`http.sendFile`),
+`.../root:/<path>:/content`; `upload` reads it from disk,
 `putBytes` sends bytes in memory. The folder must exist (`mkdirAll` first).
 
 ## Large uploads
@@ -57,7 +54,9 @@ pre-authenticated URL, again without the token. Each fragment carries its
 
 A fragment that fails (429, 5xx, 416, or a transport error) is followed by
 a status request to the session and resent from the range the service
-reports, within `Options.maxAttempts` attempts; a 404 (the session expired)
+reports, within `Options.maxAttempts` attempts and unless `Retry-After` is
+past `Options.retryDeadlineMs`. A service that keeps asking for the same range
+uses up the attempts too. A 404 (the session expired)
 or another 4xx throws at once. When `uploadWith` gives up, it cancels the
 session (`DELETE` on its URL).
 

@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Errors and limits
 
 ## OneDriveError
@@ -65,7 +62,7 @@ retried. An upload fragment has its own retry (see
 | Option or constant | Default | Bounds |
 |---|---|---|
 | `Options.replyLimit` / `REPLY_LIMIT` | 4 MiB | each JSON reply |
-| `Options.maxPages` / `MAX_PAGES` | 1000 | pages of one listing, search or delta round |
+| `Options.maxPages` / `MAX_PAGES` | 1000 | pages of one listing (also permissions and versions), search or delta round |
 | `Options.timeoutMs` | 30 s | each read or write of a request |
 | `Options.maxAttempts` / `MAX_ATTEMPTS` | 4 | attempts of a throttled request or a failing fragment |
 | `Options.retryDeadlineMs` / `RETRY_DEADLINE_MS` | 2 min | retries of one request |

@@ -129,7 +129,8 @@ export def const MAX_PATH as int init 400;
  * @field timeoutMs {int} the idle timeout of each request; 0 for 30 s
  * @field replyLimit {int} the largest JSON reply; 0 for `REPLY_LIMIT`
  * @field maxPages {int} the most pages one listing follows; 0 for `MAX_PAGES`
- * @field maxAttempts {int} attempts of a throttled or failed request; 0 for `MAX_ATTEMPTS`, 1 for no retry
+ * @field maxAttempts {int} attempts of a throttled or failed request; 0 for `MAX_ATTEMPTS`, 1 for
+ *   no retry
  * @field retryDeadlineMs {int} how long retries of one request may take; 0 for `RETRY_DEADLINE_MS`
  * @field backoffMs {int} the first wait when the service names none; 0 for `BACKOFF_MS`
  * @field tlsOptions {net.TLSOptions} certificate checking for every request
@@ -150,7 +151,8 @@ export def struct Options {
  * refresh made through one is seen by all.
  *
  * @field graphUrl {string} the Graph base URL, `GRAPH_URL` unless `withGraphUrl` changed it
- * @field drive {string} the drive's route: `/me/drive`, `/drives/<id>`, `/users/<id>/drive` or `/sites/<id>/drive`; "" until an application client chooses one
+ * @field drive {string} the drive's route: `/me/drive`, `/drives/<id>`, `/users/<id>/drive` or
+ *   `/sites/<id>/drive`; "" until an application client chooses one
  * @field config {oauth.Config} the OAuth2 settings, for refreshing the token
  * @field appOnly {bool} whether the token comes from the client credentials grant
  * @field tokens {kv.Store} the current token, shared by copies
@@ -193,7 +195,8 @@ export def struct Drive {
  *
  * @field id {string} the item id
  * @field name {string} the name; "" for a deleted item in a delta that has none
- * @field path {string} the path in the drive, from the parent's path as Graph reports it; "" when it reports none
+ * @field path {string} the path in the drive, from the parent's path as Graph reports it; "" when
+ *   it reports none
  * @field size {int} bytes; a folder's is the sum of its contents
  * @field isFolder {bool} whether it is a folder
  * @field childCount {int} the number of children of a folder
@@ -236,7 +239,8 @@ export def struct Item {
  *
  * @field items {list of Item} the changed and deleted items, in Graph's order
  * @field deltaLink {string} where the next round starts
- * @field reset {bool} whether the service refused the old link (410) and this round started over: `items` is then the whole drive
+ * @field reset {bool} whether the service refused the old link (410) and this round started over:
+ *   `items` is then the whole drive
  */
 export def struct Delta {
     items as list of Item,
@@ -249,7 +253,8 @@ export def struct Delta {
  *
  * @field uploadUrl {string} the pre-authenticated URL fragments go to
  * @field expiration {string} when the session expires, ISO 8601
- * @field nextRanges {list of string} the byte ranges the service still expects, `start-` or `start-end`
+ * @field nextRanges {list of string} the byte ranges the service still expects, `start-` or
+ *   `start-end`
  */
 export def struct UploadSession {
     uploadUrl as string,
@@ -260,7 +265,8 @@ export def struct UploadSession {
 /**
  * The state of a copy.
  *
- * @field status {string} `notStarted`, `inProgress`, `completed`, `updating`, `waiting` or `deletePending`
+ * @field status {string} `notStarted`, `inProgress`, `completed`, `updating`, `waiting` or
+ *   `deletePending`
  * @field percent {float} how far it is, 0.0 to 100.0
  * @field resourceId {string} the new item's id once `completed`; "" before
  */
@@ -311,7 +317,8 @@ export def struct Version {
 /**
  * Settings of a download.
  *
- * @field maxBytes {int} the largest body; 0 for `DOWNLOAD_LIMIT` (`BYTES_LIMIT` in memory), `math.MAX_INT` for none
+ * @field maxBytes {int} the largest body; 0 for `DOWNLOAD_LIMIT` (`BYTES_LIMIT` in memory),
+ *   `math.MAX_INT` for none
  */
 export def struct DownloadOptions {
     maxBytes as int
@@ -320,8 +327,10 @@ export def struct DownloadOptions {
 /**
  * Settings of an upload.
  *
- * @field conflict {string} what happens when the name is taken: `fail` (or ""), `replace` or `rename`
- * @field fragmentBytes {int} the fragment size of an upload session, a multiple of `FRAGMENT_UNIT` up to `MAX_FRAGMENT`; 0 for `DEFAULT_FRAGMENT`
+ * @field conflict {string} what happens when the name is taken: `fail` (or ""), `replace` or
+ *   `rename`
+ * @field fragmentBytes {int} the fragment size of an upload session, a multiple of `FRAGMENT_UNIT`
+ *   up to `MAX_FRAGMENT`; 0 for `DEFAULT_FRAGMENT`
  * @field useSession {bool} use an upload session even for a file a single PUT could carry
  */
 export def struct UploadOptions {
@@ -374,11 +383,14 @@ export def struct InviteOptions {
  * its fields are safe to read once the kind matches.
  *
  * @field kind {string} always `"onedrive"` (`ERROR_KIND`)
- * @field message {string} `onedrive: <request>: HTTP <status>: <code>: <reason>`, or what went wrong
+ * @field message {string} `onedrive: <request>: HTTP <status>: <code>: <reason>`, or what went
+ *   wrong
  * @field status {int} the HTTP status; 0 when the failure is not a refused request
- * @field code {string} Graph's `error.code` (`itemNotFound`, `nameAlreadyExists`, ...); "" when none
+ * @field code {string} Graph's `error.code` (`itemNotFound`, `nameAlreadyExists`, ...); "" when
+ *   none
  * @field requestId {string} the `request-id` Microsoft support asks for; "" when none
- * @field retryAfter {int} milliseconds the service asked to wait (`Retry-After`); 0 when it named none
+ * @field retryAfter {int} milliseconds the service asked to wait (`Retry-After`); 0 when it named
+ *   none
  */
 export def struct OneDriveError {
     kind as string,
@@ -396,10 +408,9 @@ def struct Reply {
     body as string
 };
 
-# A request body: bytes, or the file at `file` when it is not "".
+# A request body.
 def struct Body {
-    data as bytes,
-    file as string
+    data as bytes
 };
 
 # One page of a listing.
@@ -453,10 +464,12 @@ def const TENANT_PATTERN as string init
 
 # An e-mail address for an invitation.
 def const EMAIL_PATTERN as string init
-    '^[^@\x00-\x20\x7f-\x9f]+@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$';
+    '^[^@\x00-\x20\x7f-\x9f]+@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?' +
+    '(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$';
 
 # An ISO 8601 UTC time, as Graph takes it.
-def const TIME_PATTERN as string init '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,7})?Z$';
+def const TIME_PATTERN as string init '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}' +
+    '(\.[0-9]{1,7})?Z$';
 
 # A range an upload session expects.
 def const RANGE_PATTERN as string init '^[0-9]{1,18}-([0-9]{1,18})?$';
@@ -526,6 +539,18 @@ func plain(text as string, most as int) {
 # shown quotes a caller's or the service's string for a message.
 func shown(text as string) {
     return "\"" + plain($text, SHOWN) + "\"";
+}
+
+# shownUrl quotes a caller's URL for a message, without a user and password.
+func shownUrl(url as string) {
+    if (not strings.contains($url, "@")) {
+        return shown($url);
+    }
+    def scheme as string init "";
+    if (strings.contains($url, "://")) {
+        $scheme = $url[..strings.indexOf($url, "://") + 3];
+    }
+    return shown($scheme + "...@" + $url[strings.lastIndexOf($url, "@") + 1..]);
 }
 
 # said names a request for a message: the method and the route, cut.
@@ -781,7 +806,8 @@ func checkTenant(tenant as string) {
  * tenant. `config` and `appConfig` call it with `LOGIN_URL`; another URL
  * serves a national cloud or a test server.
  *
- * @param loginUrl {string} the identity platform, `https://...` (plain `http://` only to this machine), no trailing `/`
+ * @param loginUrl {string} the identity platform, `https://...` (plain `http://` only to this
+ *   machine), no trailing `/`
  * @param tenant {string} `common`, `organizations`, `consumers`, a tenant id or a verified domain
  * @param clientId {string} the application (client) id
  * @param clientSecret {string} the client secret; "" for a public client
@@ -801,7 +827,7 @@ export func configAt(
     def shape as bool init urlOk($loginUrl) and not strings.contains($loginUrl, "?");
     if (not $shape or strings.endsWith($loginUrl, "/")) {
         fail("the login URL is https:// (http:// only to this machine) without a query or a " +
-            "trailing /, got " + shown($loginUrl));
+            "trailing /, got " + shownUrl($loginUrl));
     }
     if ($clientId == "" or regex.matches(SPACE_OR_CONTROL, $clientId)) {
         fail("the client id is not empty and holds no space or control character");
@@ -824,7 +850,8 @@ export func configAt(
  * The OAuth2 settings for signing a user in with the device code flow
  * (`oauth.deviceStart`, `oauth.deviceWait`) on a public client.
  *
- * @param tenant {string} `consumers` for personal accounts, `organizations` for work and school, `common` for both, or a tenant id or domain
+ * @param tenant {string} `consumers` for personal accounts, `organizations` for work and school,
+ *   `common` for both, or a tenant id or domain
  * @param clientId {string} the application (client) id
  * @param scope {string} the scopes; "" for `SCOPE_FILES`
  * @return {oauth.Config} the settings
@@ -849,7 +876,8 @@ export func config(tenant as string, clientId as string, scope as string) as oau
  * @param clientId {string} the application (client) id
  * @param clientSecret {string} the client secret
  * @return {oauth.Config} the settings
- * @throws {OneDriveError} kind "onedrive" for `common`, `organizations` or `consumers`, an empty secret or a bad tenant or client id
+ * @throws {OneDriveError} kind "onedrive" for `common`, `organizations` or `consumers`, an empty
+ *   secret or a bad tenant or client id
  * @example
  *   def cfg as oauth.Config init onedrive.appConfig($tenantId, $clientId, $secret);
  */
@@ -967,7 +995,8 @@ export func withTokenFile(c as Client, path as string) as Client {
  * Talk to another Graph endpoint: a national cloud, or a test server.
  *
  * @param c {Client} the client
- * @param url {string} the base URL, with its version (`https://graph.microsoft.us/v1.0`); `http://` only to this machine
+ * @param url {string} the base URL, with its version (`https://graph.microsoft.us/v1.0`); `http://`
+ *   only to this machine
  * @return {Client} the client
  * @throws {OneDriveError} kind "onedrive" for a URL that is not https, has a query, or a user part
  */
@@ -978,7 +1007,7 @@ export func withGraphUrl(c as Client, url as string) as Client {
     }
     if (not urlOk($base) or strings.contains($base, "?")) {
         fail("the Graph URL is https:// (http:// only to this machine) without a query, got " +
-            shown($url));
+            shownUrl($url));
     }
     def out as Client init $c;
     $out.graphUrl = $base;
@@ -1184,7 +1213,7 @@ func driveRoute(c as Client) {
 # token in the clear.
 func apiUrl(c as Client, route as string) {
     if (not urlOk($c.graphUrl)) {
-        fail("the Graph URL is not https (http only to this machine): " + shown($c.graphUrl));
+        fail("the Graph URL is not https (http only to this machine): " + shownUrl($c.graphUrl));
     }
     return $c.graphUrl + $route;
 }
@@ -1272,23 +1301,13 @@ func once(
     what as string) {
     def r as Reply;
     try {
-        if ($body.file != "") {
-            def t as http.Response init http.sendFile(
-                $method,
-                $url,
-                $headers,
-                $body.file,
-                httpOptions($c, $maxBytes));
-            $r = Reply{status: $t.status, headers: $t.headers, body: $t.body};
-        } else {
-            def b as http.BytesResponse init http.sendBytes(
-                $method,
-                $url,
-                $headers,
-                $body.data,
-                httpOptions($c, $maxBytes));
-            $r = textReply($what, $b.status, $b.headers, $b.body);
-        }
+        def b as http.BytesResponse init http.sendBytes(
+            $method,
+            $url,
+            $headers,
+            $body.data,
+            httpOptions($c, $maxBytes));
+        $r = textReply($what, $b.status, $b.headers, $b.body);
     } catch (e) {
         if ($e.kind == "net" or $e.kind == ERROR_KIND) {
             throw $e;
@@ -1341,12 +1360,12 @@ func send(
 # noBody is an empty request body.
 func noBody() {
     def none as bytes;
-    return Body{data: $none, file: ""};
+    return Body{data: $none};
 }
 
 # jsonBody is a JSON request body.
 func jsonBody(v as json.Value) {
-    return Body{data: encoding.encode("utf-8", json.encode($v)), file: ""};
+    return Body{data: encoding.encode("utf-8", json.encode($v))};
 }
 
 # decoded parses a reply's JSON; JSON null for an empty body.
@@ -1403,7 +1422,8 @@ func expectMap(v as json.Value, what as string) {
  * @param route {string} the path under the Graph base URL, query included (`/me/drive/recent`)
  * @param body {string} the JSON body; "" for none
  * @return {json.Value} the reply; JSON null when it is empty
- * @throws {OneDriveError} kind "onedrive" for a bad route or a refused request; kind "limit" for a reply over the cap
+ * @throws {OneDriveError} kind "onedrive" for a bad route or a refused request; kind "limit" for a
+ *   reply over the cap
  * @example
  *   def recent as json.Value init onedrive.call($c, "GET", "/me/drive/recent", "");
  */
@@ -1417,7 +1437,7 @@ export func call(c as Client, method as string, route as string, body as string)
     }
     def b as Body init noBody();
     if ($body != "") {
-        $b = Body{data: encoding.encode("utf-8", $body), file: ""};
+        $b = Body{data: encoding.encode("utf-8", $body)};
     }
     return api($c, $verb, $route, $b);
 }
@@ -1445,7 +1465,15 @@ func number(v as json.Value, ptr as string, what as string) {
     if ($t != "int") {
         fail($what + ": " + $ptr + " is not an integer");
     }
-    def n as int init json.asInt($v, $ptr);
+    def n as int init 0;
+    try {
+        $n = json.asInt($v, $ptr);
+    } catch (e) {
+        if ($e.kind != "json") {
+            throw $e;
+        }
+        fail($what + ": " + $ptr + " is out of range");
+    }
     if ($n < 0) {
         fail($what + ": " + $ptr + " is negative");
     }
@@ -1595,10 +1623,39 @@ func listAll(c as Client, route as string) {
         def page as string init said("GET", routeOf($c, $url));
         def r as Reply init exchange($c, "GET", $url, noBody(), $page);
         def p as Page init pageFrom($c, decoded($r.body, $page), $page);
-        $items = lists.concat($items, $p.items);
+        for (def it in $p.items) {
+            $items[] = $it;
+        }
         $url = $p.nextLink;
     }
     return $items;
+}
+
+# valuesOf follows a collection's next links and returns its raw entries.
+func valuesOf(c as Client, route as string) {
+    def url as string init apiUrl($c, $route);
+    def out as list of json.Value init [];
+    def pages as int init 0;
+    while ($url != "") {
+        def what as string init said("GET", routeOf($c, $url));
+        $pages = $pages + 1;
+        if ($pages > pageCap($c)) {
+            tooManyPages(said("GET", $route), pageCap($c));
+        }
+        def r as Reply init exchange($c, "GET", $url, noBody(), $what);
+        def v as json.Value init expectMap(decoded($r.body, $what), $what);
+        if (json.typeOf($v, "/value") != "list") {
+            fail($what + ": the reply has no value list");
+        }
+        for (def k in 0..json.length($v, "/value")) {
+            $out[] = json.get($v, "/value/" + convert.toString($k));
+        }
+        $url = text($v, "/@odata.nextLink", $what);
+        if ($url != "") {
+            sameApi($c, $url, "next page link");
+        }
+    }
+    return $out;
 }
 
 # --- items --------------------------------------------------------------------------
@@ -1653,7 +1710,8 @@ export func drive(c as Client) as Drive {
  * @param c {Client} the client
  * @param ref {string} a path (`/Documents/a.txt`, `/` for the root) or an item id
  * @return {Item} the item
- * @throws {OneDriveError} kind "onedrive" for a bad reference, a refused request (404 `itemNotFound`) or a malformed reply
+ * @throws {OneDriveError} kind "onedrive" for a bad reference, a refused request (404
+ *   `itemNotFound`) or a malformed reply
  */
 export func item(c as Client, ref as string) as Item {
     def route as string init itemRoute($c, $ref, "");
@@ -1703,7 +1761,8 @@ export func exists(c as Client, ref as string) as bool {
  * @param ref {string} the folder: a path or an item id
  * @return {list of Item} its children
  * @throws {Error} kind "limit" past the page cap
- * @throws {OneDriveError} kind "onedrive" when refused or for a malformed page or a next link off the Graph URL
+ * @throws {OneDriveError} kind "onedrive" when refused or for a malformed page or a next link off
+ *   the Graph URL
  */
 export func children(c as Client, ref as string) as list of Item {
     return listAll($c, itemRoute($c, $ref, "/children"));
@@ -1794,7 +1853,8 @@ func folderOf(c as Client, ref as string) {
  * @param parent {string} the destination folder: a path or an item id
  * @param name {string} the new name; "" to keep it
  * @return {Item} the moved item
- * @throws {OneDriveError} kind "onedrive" for a bad reference or name, a destination that is not a folder, or a refused request
+ * @throws {OneDriveError} kind "onedrive" for a bad reference or name, a destination that is not a
+ *   folder, or a refused request
  */
 export func move(c as Client, ref as string, parent as string, name as string) as Item {
     if ($ref == "/") {
@@ -1829,7 +1889,8 @@ export func move(c as Client, ref as string, parent as string, name as string) a
  * @param parent {string} the destination folder: a path or an item id
  * @param name {string} the copy's name; "" for the original's
  * @return {string} the monitor URL
- * @throws {OneDriveError} kind "onedrive" for a bad reference or name, a refused request, or a reply without a usable monitor URL
+ * @throws {OneDriveError} kind "onedrive" for a bad reference or name, a refused request, or a
+ *   reply without a usable monitor URL
  */
 export func copy(c as Client, ref as string, parent as string, name as string) as string {
     def route as string init itemRoute($c, $ref, "/copy");
@@ -1888,11 +1949,12 @@ func ifText(prefix as string, s as string) {
  * @param c {Client} the client
  * @param monitorUrl {string} the URL from `copy`
  * @return {CopyStatus} the state; a `failed` or `deleteFailed` copy throws instead
- * @throws {OneDriveError} kind "onedrive" for a failed copy (its Graph code when the monitor gives one), a refused poll or a malformed reply
+ * @throws {OneDriveError} kind "onedrive" for a failed copy (its Graph code when the monitor gives
+ *   one), a refused poll or a malformed reply
  */
 export func copyStatus(c as Client, monitorUrl as string) as CopyStatus {
     if (not urlOk($monitorUrl)) {
-        fail("the monitor URL is not https: " + shown($monitorUrl));
+        fail("the monitor URL is not https");
     }
     def what as string init "GET copy monitor";
     def r as Reply init send(
@@ -2101,7 +2163,13 @@ func refusedStream(what as string, stream as http.Stream) {
 # renames it to `dest`; on any failure the temporary file is removed.
 func saveStream(stream as http.Stream, dest as string, what as string) {
     def s as http.Stream init $stream;
-    def tmp as string init fs.makeTempFile(paths.dir($dest), ".onedrive-", ".part");
+    def tmp as string init "";
+    try {
+        $tmp = fs.makeTempFile(paths.dir($dest), ".onedrive-", ".part");
+    } catch (e) {
+        http.closeStream($s);
+        throw $e;
+    }
     def written as int init 0;
     try {
         def f as fs.File init fs.open($tmp, "write");
@@ -2231,7 +2299,8 @@ export func download(c as Client, ref as string, dest as string) as int {
  * @param options {DownloadOptions} the cap
  * @return {int} the bytes written
  * @throws {Error} kind "limit" for a file over the cap
- * @throws {OneDriveError} kind "onedrive" for a bad reference, destination or option, or a refused request
+ * @throws {OneDriveError} kind "onedrive" for a bad reference, destination or option, or a refused
+ *   request
  */
 export func downloadWith(
     c as Client,
@@ -2330,7 +2399,8 @@ export func putBytes(c as Client, data as bytes, dest as string) as Item {
  * @param dest {string} the file's path
  * @param options {UploadOptions} the conflict behaviour
  * @return {Item} the file
- * @throws {OneDriveError} kind "onedrive" for a bad path or option, data over the limit or a refused request
+ * @throws {OneDriveError} kind "onedrive" for a bad path or option, data over the limit or a
+ *   refused request
  */
 export func putBytesWith(
     c as Client,
@@ -2340,7 +2410,7 @@ export func putBytesWith(
     if (len($data) > SIMPLE_UPLOAD_LIMIT) {
         fail("putBytes takes at most 4194304 bytes; upload a larger file from disk");
     }
-    return simpleUpload($c, $dest, Body{data: $data, file: ""}, $options.conflict);
+    return simpleUpload($c, $dest, Body{data: $data}, $options.conflict);
 }
 
 # sessionFrom reads an upload session object; `uploadUrl` "" takes the URL
@@ -2383,7 +2453,8 @@ func sessionFrom(v as json.Value, what as string, uploadUrl as string) {
  * @param dest {string} the file's path; the folder must exist
  * @param options {UploadOptions} the conflict behaviour
  * @return {UploadSession} the session; `nextRanges` is `["0-"]` when Graph sends none
- * @throws {OneDriveError} kind "onedrive" for a bad path or option, a refused request or a malformed reply
+ * @throws {OneDriveError} kind "onedrive" for a bad path or option, a refused request or a
+ *   malformed reply
  */
 export func createSession(c as Client, dest as string, options as UploadOptions) as UploadSession {
     def route as string init itemRoute($c, uploadTarget($dest), "/createUploadSession");
@@ -2407,7 +2478,8 @@ export func createSession(c as Client, dest as string, options as UploadOptions)
  * @param c {Client} the client
  * @param session {UploadSession} the session
  * @return {UploadSession} the session with its current `nextRanges`
- * @throws {OneDriveError} kind "onedrive" for a refused request (404 once the session expired) or a malformed reply
+ * @throws {OneDriveError} kind "onedrive" for a refused request (404 once the session expired) or a
+ *   malformed reply
  */
 export func sessionStatus(c as Client, session as UploadSession) as UploadSession {
     if (not urlOk($session.uploadUrl)) {
@@ -2478,7 +2550,8 @@ func fragmentRetryable(status as int) {
 # sendSession sends a file's remaining fragments. A fragment that fails
 # (throttled, a server error, a transport error, 416) is followed by a status
 # request and sent again from the range the service expects, within the
-# client's attempts.
+# client's attempts; so is one the service took without moving on. A
+# Retry-After past the retry deadline gives up.
 func sendSession(
     c as Client,
     session as UploadSession,
@@ -2510,7 +2583,7 @@ func sendSession(
                 "PUT",
                 $s.uploadUrl,
                 $headers,
-                Body{data: $data, file: ""},
+                Body{data: $data},
                 setting($c.options.replyLimit, REPLY_LIMIT),
                 $what);
         } catch (e) {
@@ -2526,7 +2599,15 @@ func sendSession(
             $done = expectMap(decoded($r.body, $what), $what);
         } elseif ($r.status == 202) {
             $s = sessionFrom(decoded($r.body, $what), $what, $s.uploadUrl);
-            $failures = 0;
+            if (nextRange($s, $size, $fragment)[0] > $range[0]) {
+                $failures = 0;
+            } else {
+                $failures = $failures + 1;
+                if ($failures >= $attempts) {
+                    fail($what + ": the service keeps asking for the range " +
+                        shown($s.nextRanges[0]));
+                }
+            }
         } else {
             if ($r.status != 0) {
                 $failures = $failures + 1;
@@ -2537,6 +2618,9 @@ func sendSession(
             def wait as int init backoffMs($c, $failures);
             if (hasRetryAfter($r.headers)) {
                 $wait = retryAfterMs($r.headers);
+                if ($wait > setting($c.options.retryDeadlineMs, RETRY_DEADLINE_MS)) {
+                    refused($what, $r);
+                }
             }
             sleepMs($wait);
             $s = sessionStatus($c, $s);
@@ -2563,7 +2647,8 @@ func sourceSize(src as string) {
  * @param src {string} the local file, unchanged since the session began
  * @param options {UploadOptions} the fragment size
  * @return {Item} the uploaded file
- * @throws {OneDriveError} kind "onedrive" for a bad option, a file that changed size, an expired session, or a fragment refused past the attempts
+ * @throws {OneDriveError} kind "onedrive" for a bad option, a file that changed size, an expired
+ *   session, or a fragment refused past the attempts
  */
 export func resume(
     c as Client,
@@ -2600,7 +2685,8 @@ export func upload(c as Client, src as string, dest as string) as Item {
  * @param dest {string} the file's path in the drive
  * @param options {UploadOptions} the settings
  * @return {Item} the uploaded file
- * @throws {OneDriveError} kind "onedrive" for a bad path or option, a missing file, an empty file with `useSession`, or a refused request
+ * @throws {OneDriveError} kind "onedrive" for a bad path or option, a missing file, an empty file
+ *   with `useSession`, or a refused request
  */
 export func uploadWith(
     c as Client,
@@ -2612,8 +2698,7 @@ export func uploadWith(
     uploadTarget($dest);
     def size as int init sourceSize($src);
     if (not $options.useSession and $size <= SIMPLE_UPLOAD_LIMIT) {
-        def none as bytes;
-        return simpleUpload($c, $dest, Body{data: $none, file: $src}, $options.conflict);
+        return simpleUpload($c, $dest, Body{data: fs.readBytes($src)}, $options.conflict);
     }
     if ($size == 0) {
         fail("an upload session cannot send an empty file");
@@ -2673,7 +2758,9 @@ func deltaRound(c as Client, start as string) {
             refused($what, $r);
         }
         def p as Page init pageFrom($c, decoded($r.body, $what), $what);
-        $items = lists.concat($items, $p.items);
+        for (def it in $p.items) {
+            $items[] = $it;
+        }
         if ($p.deltaLink == "" and $p.nextLink == "") {
             fail($what + ": a delta page has neither a next link nor a delta link");
         }
@@ -2693,7 +2780,8 @@ func deltaRound(c as Client, start as string) {
  * @param deltaLink {string} the link from the last round; "" for the first
  * @return {Delta} the items and the next link
  * @throws {Error} kind "limit" past the page cap
- * @throws {OneDriveError} kind "onedrive" for a link off the Graph URL, a refused request or a malformed page
+ * @throws {OneDriveError} kind "onedrive" for a link off the Graph URL, a refused request or a
+ *   malformed page
  */
 export func delta(c as Client, deltaLink as string) as Delta {
     if ($deltaLink == "") {
@@ -2790,7 +2878,8 @@ export func createLink(c as Client, ref as string, type as string) as Permission
  * @param type {string} `view`, `edit` or `embed`
  * @param options {LinkOptions} the settings
  * @return {Permission} the link (an existing equal link is returned as it is)
- * @throws {OneDriveError} kind "onedrive" for a bad type, scope, expiry or password, or a refused request
+ * @throws {OneDriveError} kind "onedrive" for a bad type, scope, expiry or password, or a refused
+ *   request
  */
 export func createLinkWith(
     c as Client,
@@ -2828,10 +2917,15 @@ export func createLinkWith(
  * @param ref {string} a path or an item id
  * @return {list of Permission} the permissions
  * @throws {OneDriveError} kind "onedrive" for a refused request or a malformed reply
+ * @throws {Error} kind "limit" past the page cap
  */
 export func permissions(c as Client, ref as string) as list of Permission {
     def route as string init itemRoute($c, $ref, "/permissions");
-    return permissionsFrom(api($c, "GET", $route, noBody()), said("GET", $route));
+    def out as list of Permission init [];
+    for (def node in valuesOf($c, $route)) {
+        $out[] = permissionFrom($node, said("GET", $route));
+    }
+    return $out;
 }
 
 /**
@@ -2840,7 +2934,8 @@ export func permissions(c as Client, ref as string) as list of Permission {
  * @param c {Client} the client
  * @param ref {string} a path or an item id
  * @param id {string} the permission id
- * @throws {OneDriveError} kind "onedrive" for a bad id or a refused request (an inherited permission cannot be removed)
+ * @throws {OneDriveError} kind "onedrive" for a bad id or a refused request (an inherited
+ *   permission cannot be removed)
  */
 export func deletePermission(c as Client, ref as string, id as string) as null {
     def route as string init itemRoute($c, $ref, "/permissions/" + checkId($id, "permission id"));
@@ -2877,7 +2972,8 @@ export func invite(
  * @param role {string} `read` or `write`
  * @param options {InviteOptions} the settings
  * @return {list of Permission} the grants made
- * @throws {OneDriveError} kind "onedrive" for no or a bad address, a bad role or option, or a refused request
+ * @throws {OneDriveError} kind "onedrive" for no or a bad address, a bad role or option, or a
+ *   refused request
  */
 export func inviteWith(
     c as Client,
@@ -2892,7 +2988,8 @@ export func inviteWith(
         fail("an invitation needs at least one address");
     }
     if ($options.noSignIn and $options.noNotification) {
-        fail("an invitation asks to sign in or sends an e-mail: not both noSignIn and noNotification");
+        fail("an invitation asks to sign in or sends an e-mail: not both noSignIn and " +
+            "noNotification");
     }
     def recipients as list of json.Value init [];
     for (def e in $emails) {
@@ -2929,17 +3026,13 @@ export func inviteWith(
  * @param ref {string} the file: a path or an item id
  * @return {list of Version} the versions
  * @throws {OneDriveError} kind "onedrive" for a refused request or a malformed reply
+ * @throws {Error} kind "limit" past the page cap
  */
 export func versions(c as Client, ref as string) as list of Version {
     def route as string init itemRoute($c, $ref, "/versions");
     def what as string init said("GET", $route);
-    def v as json.Value init expectMap(api($c, "GET", $route, noBody()), $what);
-    if (json.typeOf($v, "/value") != "list") {
-        fail($what + ": the reply has no value list");
-    }
     def out as list of Version init [];
-    for (def k in 0..json.length($v, "/value")) {
-        def node as json.Value init json.get($v, "/value/" + convert.toString($k));
+    for (def node in valuesOf($c, $route)) {
         if (json.typeOf($node) != "map") {
             fail($what + ": a version is not a JSON object");
         }
@@ -2964,7 +3057,8 @@ export func versions(c as Client, ref as string) as list of Version {
  * @param dest {string} the local file to write; its folder must exist
  * @return {int} the bytes written
  * @throws {Error} kind "limit" for a version over `DOWNLOAD_LIMIT`
- * @throws {OneDriveError} kind "onedrive" for a bad reference, id or destination, or a refused request
+ * @throws {OneDriveError} kind "onedrive" for a bad reference, id or destination, or a refused
+ *   request
  */
 export func downloadVersion(
     c as Client,
@@ -2985,7 +3079,8 @@ export func downloadVersion(
  * @param options {DownloadOptions} the cap
  * @return {int} the bytes written
  * @throws {Error} kind "limit" for a version over the cap
- * @throws {OneDriveError} kind "onedrive" for a bad reference, id, destination or option, or a refused request
+ * @throws {OneDriveError} kind "onedrive" for a bad reference, id, destination or option, or a
+ *   refused request
  */
 export func downloadVersionWith(
     c as Client,
