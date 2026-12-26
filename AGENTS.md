@@ -118,6 +118,14 @@ tools/check-examples.sh                # every example still works
   yet. Remove a line when you fix it; never add one to make a check pass.
 - **Every chapter in `docs/SUMMARY.md` has a file behind it**, or the docs
   build fails.
+- **The index introduces; topics get pages.** `docs/index.md` says what the
+  deck does, what it needs (capability, binary, floor), how to add it, one
+  short example and which guide page covers what: at most 80 lines. Every
+  subject (sending, receiving, errors, ...) is a page of its own, listed in
+  `docs/SUMMARY.md` under a `# Guides` part before `# Reference`, at most 250
+  lines; split a longer one at its `##` headings. `cheatsheet.md` and
+  `design.md` are reference and exempt. `tools/check-docs.sh` warns past
+  either limit.
 - **`src/` holds only Jennifer source.** It is exactly what consumers vendor.
 
 ## Jennifer habits that save time
@@ -133,6 +141,11 @@ tools/check-examples.sh                # every example still works
   wrapping it.
 - `{` in a `"..."` string starts an interpolation; write `\{`, or use a raw
   `'...'` string.
+- Options go in **one optional struct**, `opts? as Options`, whose fields
+  declare their defaults (Jennifer 0.31.0 or later). Never add an `xWith`
+  twin of a function or a chain of `with*` builders; below a 0.31.0 floor add
+  none, and when the floor reaches 0.31.0 deprecate the ones there are and
+  remove them in the next minor release.
 - In CI `jennifer` runs in a container that mounts only the checkout. Test
   fixtures go *inside* the repository, and paths passed to programs are
   *relative*.

@@ -24,6 +24,10 @@
 #   9  only with a tools/doc-claims.j: every value a guide claims is what the
 #      code returns, every annotated number is one of those values, and every
 #      listing the docs print is byte-for-byte what the code emits
+#  10  page length, a warning only: docs/index.md over 80 lines, or any other
+#      page over 250 (cheatsheet.md and design.md excepted, being reference),
+#      is named with the size it should be split to. The index introduces the
+#      deck and lists the guide; each topic is a page of its own in SUMMARY.md
 #
 # Namespaces follow the deck's shape. A modules deck has one per file in src/
 # (`fastq.open(`); a topics deck has one, the slug (`geo.open(`), and its
@@ -81,6 +85,21 @@ sheet="$(deck_cheatsheet)"
 
 mode="${1:-check}"
 [[ "$mode" == check || "$mode" == --todo ]] || deck_die "usage: tools/check-docs.sh [--todo]"
+
+# --- 10: page length (a warning; the gate stays green) ----------------------
+INDEX_MAX_LINES=80
+PAGE_MAX_LINES=250
+while IFS= read -r -d '' page; do
+    case "$page" in
+        docs/SUMMARY.md | */cheatsheet.md | */design.md) continue ;;
+    esac
+    lines=$(wc -l < "$page")
+    limit=$PAGE_MAX_LINES
+    [[ "$page" == docs/index.md ]] && limit=$INDEX_MAX_LINES
+    if (( lines > limit )); then
+        echo "warning: $page has $lines lines, over $limit: split it into topic pages (one per subject, each in docs/SUMMARY.md)" >&2
+    fi
+done < <(find docs -name '*.md' -print0 | sort -z)
 
 # --- 1-7: the static half, and the parse of every code block ----------------
 JENNIFER="$JENNIFER" python3 - "$sheet" "$mode" <<'PYSTATIC'
@@ -189,9 +208,13 @@ for d in docs:
         if args == '...':          # prose, naming the call rather than making it
             continue
         got = arity(args)
-        if got != len(funcs[ns, name]):
+        params = funcs[ns, name]
+        # an optional last parameter (`opts? as Options`) may be left out
+        least = len(params) - 1 if params and params[-1].endswith('?') else len(params)
+        if not least <= got <= len(params):
+            takes = str(len(params)) if least == len(params) else f"{least} or {len(params)}"
             note(d, f"{ns}.{name}({args}) passes {got} argument(s), "
-                    f"the code takes {len(funcs[ns, name])}")
+                    f"the code takes {takes}")
     for m in re.finditer(r'\b(' + ns_alt + r')\.([A-Z][A-Za-z0-9_]*(?:\.[A-Za-z]\w*)?)\b(?!\()',
                          text):
         if (m.group(1), m.group(2)) not in known:
@@ -356,7 +379,7 @@ for f in sources + sorted(glob.glob('tools/*.j')) + sorted(glob.glob('examples/*
             real = [p.strip().split(' as ')[0].strip()
                     for p in fn.group(2).split(',') if p.strip()]
             tags_match(f, 'func', fn.group(1), 'param',
-                       re.findall(r'@param\s+(\w+)\s+\{', doc), real)
+                       re.findall(r'@param\s+(\w+\??)\s+\{', doc), real)
         st = re.match(r'(?:export )?def struct (\w+)', decl)
         if st:
             body = re.search(r'def struct ' + st.group(1) + r' \{(.*?)\};', src, re.S)
