@@ -558,19 +558,22 @@ func said(method as string, route as string) {
     return $method + " " + plain($route, ROUTE_SHOWN);
 }
 
-# transport throws the error of a request that got no usable reply. A
-# cancelled task and a local file error pass unchanged; a reached cap, a
-# deadline and a reply cut short keep their kind with the request named; the
-# rest (a malformed reply) is a OneDriveError. A `net.NetError` is not an
-# `Error`: callers rethrow it before calling this.
-func transport(what as string, e as Error) {
-    if ($e.kind == "cancelled" or $e.kind == "fs") {
-        throw $e;
+# passesOn tells whether a failed request's error goes on unchanged: a network
+# failure (its fields intact), a cancelled task, a local file error.
+func passesOn(kind as string) {
+    return $kind == "net" or $kind == "cancelled" or $kind == "fs";
+}
+
+# transport throws the error of a request that got no usable reply, once
+# `passesOn` said no. A reached cap, a deadline and a reply cut short keep
+# their kind with the request named; the rest (a malformed reply) is a
+# OneDriveError. It takes the kind and message rather than the caught value,
+# which may be a struct of the `http` module or a plain Error.
+func transport(what as string, kind as string, message as string) {
+    if (lists.contains(["limit", "timeout", "closed"], $kind)) {
+        throw Error{kind: $kind, message: "onedrive: " + $what + ": " + $message};
     }
-    if (lists.contains(["limit", "timeout", "closed"], $e.kind)) {
-        throw Error{kind: $e.kind, message: "onedrive: " + $what + ": " + $e.message};
-    }
-    fail($what + ": " + plain($e.message, REASON));
+    fail($what + ": " + plain($message, REASON));
 }
 
 # graphError reads Graph's error object from a refused reply's body: its code,
@@ -700,9 +703,10 @@ func checkPath(path as string) {
     return $path;
 }
 
-# checkId refuses an id that would not be one URL path segment.
+# checkId refuses an id that would not be one URL path segment, a dot segment
+# (`.`, `..`) included.
 func checkId(id as string, what as string) {
-    if (not regex.matches(ID_PATTERN, $id)) {
+    if (not regex.matches(ID_PATTERN, $id) or strings.trimLeftSet($id, ".") == "") {
         fail("not a valid " + $what + ": " + shown($id));
     }
     return $id;
@@ -1309,10 +1313,10 @@ func once(
             httpOptions($c, $maxBytes));
         $r = textReply($what, $b.status, $b.headers, $b.body);
     } catch (e) {
-        if ($e.kind == "net" or $e.kind == ERROR_KIND) {
+        if (passesOn($e.kind) or $e.kind == ERROR_KIND) {
             throw $e;
         }
-        transport($what, $e);
+        transport($what, $e.kind, $e.message);
     }
     return $r;
 }
@@ -2107,10 +2111,10 @@ func opened(c as Client, url as string, auth as bool, maxBytes as int, what as s
         try {
             $s = http.openStream("GET", $url, $h, "", httpOptions($c, $maxBytes));
         } catch (e) {
-            if ($e.kind == "net") {
+            if (passesOn($e.kind)) {
                 throw $e;
             }
-            transport($what, $e);
+            transport($what, $e.kind, $e.message);
         }
         $tries = $tries + 1;
         if ($s.status == 401 and $auth and not $renewedOnce and canRenew($c)) {
@@ -2189,12 +2193,17 @@ func saveStream(stream as http.Stream, dest as string, what as string) {
         if (fs.exists($tmp)) {
             fs.remove($tmp);
         }
-        if ($e.kind == "net") {
+        if (passesOn($e.kind)) {
             throw $e;
         }
-        transport($what, $e);
+        transport($what, $e.kind, $e.message);
     }
-    fs.rename($tmp, $dest);
+    try {
+        fs.rename($tmp, $dest);
+    } catch (e) {
+        fs.remove($tmp);
+        throw $e;
+    }
     return $written;
 }
 
@@ -2265,10 +2274,10 @@ func fetchBytes(c as Client, route as string, options as DownloadOptions) {
         }
     } catch (e) {
         http.closeStream($s);
-        if ($e.kind == "net") {
+        if (passesOn($e.kind)) {
             throw $e;
         }
-        transport($f.what, $e);
+        transport($f.what, $e.kind, $e.message);
     }
     return binary.join($parts);
 }

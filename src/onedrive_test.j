@@ -1905,3 +1905,95 @@ func testListingManyPagesIsLinear() {
     task.wait($t);
     httpd.shutdown($srv);
 }
+
+/**
+ * Answer every connection with the same raw bytes, until the listener is
+ * closed.
+ *
+ * @param l {net.Listener} the listener
+ * @param answer {string} what to write after reading the request
+ * @return {int} the connections served
+ */
+func serveRaw(l as net.Listener, answer as string) {
+    def n as int init 0;
+    while (true) {
+        def conn as net.Conn;
+        try {
+            $conn = net.accept($l);
+        } catch (e) {
+            return $n;
+        }
+        $n = $n + 1;
+        net.readBytes($conn, 65536);
+        net.writeBytes($conn, encoding.encode("utf-8", $answer));
+        net.close($conn);
+    }
+    return $n;
+}
+
+# A reply `http` cannot read is a OneDriveError, not an interpreter fault: a
+# bad head for a request and a stream, a bad chunk while a body is read.
+func testAMalformedReplyIsAOneDriveError() {
+    def dir as string init scratch();
+    defer fs.removeAll($dir);
+    def head as string init "HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\n";
+    def chunk as string init "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n";
+    for (def answer in [$head, $chunk]) {
+        def l as net.Listener init net.listen("127.0.0.1:0");
+        def t as task of int init spawn {
+            return serveRaw($l, $answer);
+        };
+        def later as int init time.unix(time.now()) + 3600;
+        def url as string init "http://" + net.address($l);
+        def c as Client init withGraphUrl(
+            client(configAt($url, "common", "cid", "", SCOPE_FILES), tok("at-1", $later)),
+            $url + "/v1.0");
+        for (def verb in ["item", "download", "downloadBytes"]) {
+            try {
+                if ($verb == "item") {
+                    item($c, "/a.txt");
+                } elseif ($verb == "download") {
+                    download($c, "/a.txt", $dir + "/a.txt");
+                } else {
+                    downloadBytes($c, "/a.txt");
+                }
+                missed();
+            } catch (e) {
+                testing.assertEqual(odOf($e).status, 0);
+                testing.assertContains($e.message, "onedrive: GET ");
+            }
+        }
+        net.close($l);
+        task.wait($t);
+    }
+    testing.assertEqual(fs.list($dir), []);
+}
+
+func testDotIdsAreRefused() {
+    for (def bad in [".", "..", "..."]) {
+        try {
+            checkId($bad, "item id");
+            missed();
+        } catch (e) {
+            testing.assertContains(odOf($e).message, "not a valid item id");
+        }
+    }
+    testing.assertEqual(checkId("01.AB..", "item id"), "01.AB..");
+}
+
+# A rename that fails leaves nothing beside the destination.
+func testAFailedRenameLeavesNoTemporaryFile() {
+    def dir as string init scratch();
+    defer fs.removeAll($dir);
+    fs.mkdir($dir + "/taken");
+    def f as Fake init fake([Canned{status: 200, headers: {}, body: "hello"}]);
+    def s as http.Stream init opened(authed($f), $f.url + "/x", false, 100, "GET /x");
+    try {
+        saveStream($s, $dir + "/taken", "GET /x");
+        missed();
+    } catch (e) {
+        testing.assertContains($e.message, "rename");
+    }
+    finish($f);
+    testing.assertEqual(fs.list($dir), ["taken"]);
+}
